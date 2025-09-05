@@ -1,0 +1,188 @@
+INSTRUCTIVO DE USO - PARKAPP (Windows)
+
+Este documento describe, paso a paso, cómo preparar e iniciar la aplicación ParkApp (frontend Next.js y backend Spring Boot) en un PC con Windows.
+
+CONTENIDO
+1. Requisitos previos
+2. Preparación de base de datos (PostgreSQL)
+3. Configuración del backend (Spring Boot)
+4. Configuración del frontend (Next.js)
+5. Puesta en marcha (orden recomendado)
+6. Pruebas rápidas y URLs útiles
+7. Solución de problemas (FAQ)
+
+============================================================
+1) REQUISITOS PREVIOS
+============================================================
+Asegúrese de tener instalado:
+
+- Git (opcional, para clonar repos): https://git-scm.com/download/win
+- Java 11 (JDK):
+  - Descargar Temurin o Azul Zulu JDK 11 (x64) e instalar.
+  - Verificar en PowerShell:
+    java -version
+  - Debe mostrar versión 11.x
+
+- Maven 3.8+ (opcional; el proyecto puede usar el wrapper si está configurado):
+  - Verificar:
+    mvn -v
+
+- Node.js y PNPM (para el frontend):
+  - Node.js LTS (>= 18) recomendado.
+  - Verificar:
+    node -v
+  - PNPM:
+    npm i -g pnpm
+    pnpm -v
+
+- PostgreSQL 13+:
+  - Descargar e instalar: https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
+  - Asegúrese de tener el servidor corriendo y credenciales a mano.
+
+============================================================
+2) PREPARACIÓN DE BASE DE DATOS (POSTGRESQL)
+============================================================
+Crear la base de datos que usará el backend. Por defecto el backend apunta a:
+- Host: localhost
+- Puerto: 5432
+- Base de datos: parkapp
+- Usuario: postgres
+- Contraseña: postgres
+
+Puede crearlo desde PowerShell (psql) o PgAdmin. Con psql:
+
+psql -U postgres -h localhost -p 5432 -c "CREATE DATABASE parkapp;"
+
+Nota: Si usa otra contraseña/usuario/puerto, más adelante deberá ajustar el archivo de configuración del backend.
+
+Extensión UUID (si no existe): las migraciones Flyway crean la extensión automáticamente:
+- CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+============================================================
+3) CONFIGURACIÓN DEL BACKEND (SPRING BOOT)
+============================================================
+Ubicación del backend:
+- backend/parkapp-api/
+
+Archivo de configuración principal:
+- backend/parkapp-api/src/main/resources/application.yml
+  - Valores por defecto:
+    server.port: 8082
+    spring.datasource.url: jdbc:postgresql://localhost:5432/parkapp
+    spring.datasource.username: postgres
+    spring.datasource.password: postgres
+
+Las migraciones Flyway se ejecutan al iniciar y crean/actualizan el esquema (tablas, índices, etc.).
+
+Iniciar el backend (PowerShell, desde la carpeta del backend):
+
+cd "backend/parkapp-api"
+mvn spring-boot:run
+
+- El backend quedará escuchando en http://localhost:8082
+- Endpoints de ejemplo:
+  http://localhost:8082/api/health
+  http://localhost:8082/api/parkings
+  http://localhost:8082/api/reservations
+  http://localhost:8082/api/favorites (si fue configurado)
+
+Si prefiere compilar primero:
+mvn clean package
+java -jar target/parkapp-api-*.jar
+
+============================================================
+4) CONFIGURACIÓN DEL FRONTEND (NEXT.JS)
+============================================================
+Ubicación del frontend:
+- Raíz del proyecto (donde está package.json)
+
+Variables de entorno (opcional, para apuntar al backend):
+- Crear archivo .env.local en la raíz con:
+  NEXT_PUBLIC_API_URL=http://localhost:8082/api
+
+Instalar dependencias (una vez):
+
+pnpm install
+
+Iniciar en desarrollo:
+
+pnpm dev
+
+- La web cargará en http://localhost:3000
+- El frontend se comunica con el backend en http://localhost:8082/api
+
+Build de producción (opcional):
+
+pnpm build
+pnpm start
+
+Nota Windows: si aparece un error EPERM al hacer build (bloqueo en .next), cierre otros procesos de Next.js o borre la carpeta .next y reintente.
+
+============================================================
+5) PUESTA EN MARCHA (ORDEN RECOMENDADO)
+============================================================
+1. Base de datos
+   - Asegúrese de que PostgreSQL está iniciado y la BD "parkapp" existe.
+
+2. Backend
+   - Abrir terminal en backend/parkapp-api
+   - Ejecutar: mvn spring-boot:run
+   - Verificar: http://localhost:8082/api/health
+
+3. Frontend
+   - Abrir terminal en la raíz del proyecto
+   - Ejecutar: pnpm install (primera vez) y luego pnpm dev
+   - Abrir: http://localhost:3000
+
+============================================================
+6) PRUEBAS RÁPIDAS Y URLS ÚTILES
+============================================================
+Backend (PowerShell):
+- Salud:
+  irm "http://localhost:8082/api/health" | ConvertTo-Json -Depth 5
+- Listar parqueaderos:
+  irm "http://localhost:8082/api/parkings" | ConvertTo-Json -Depth 5
+- Listar reservas:
+  irm "http://localhost:8082/api/reservations" | ConvertTo-Json -Depth 5
+
+Frontend:
+- http://localhost:3000
+- Búsqueda por zonas (botones: El Poblado, Laureles, Envigado, Itagüí, Sabaneta, Bello, Caldas)
+- Mapa (Leaflet) mostrando marcadores en la zona seleccionada
+- Panel Propietario: botón "Añadir Nuevo parqueadero" y formulario con selección de ubicación
+
+Credenciales de ejemplo (si existen en su BD) o use el registro:
+- Puede registrar usuarios desde el frontend (Registro/Inicio de sesión).
+
+============================================================
+7) SOLUCIÓN DE PROBLEMAS (FAQ)
+============================================================
+- No conecta al backend (Failed to fetch):
+  - Verifique que el backend corre en puerto 8082 y que NEXT_PUBLIC_API_URL apunta a http://localhost:8082/api
+  - Revise CORS en backend (SecurityConfig) y que el frontend corre en http://localhost:3000
+
+- Error 404 en /api/favorites:
+  - Verifique que el backend tiene el controlador de favoritos y está corriendo; el frontend posee fallback.
+
+- Error EPERM al hacer build de Next.js en Windows:
+  - Cierre servidores dev abiertos;
+  - Elimine .next y reintente: borre la carpeta .next y ejecute pnpm build nuevamente.
+
+- PostgreSQL credenciales incorrectas:
+  - Ajuste spring.datasource.url/username/password en application.yml
+
+- Migraciones Flyway:
+  - Se ejecutan al iniciar el backend; verifique logs al arrancar.
+
+- Java no encontrado:
+  - Instale JDK 11 y asegure JAVA_HOME en variables de entorno o que java esté en PATH.
+
+- Instalar Leaflet (mapa):
+  - pnpm add leaflet
+  - El componente ya importa 'leaflet/dist/leaflet.css'.
+
+============================================================
+CONTACTO / SOPORTE
+============================================================
+- Revise README.md del repositorio para notas adicionales.
+- Si requiere asistencia, comparta logs de consola (frontend) y del backend (Spring Boot).
